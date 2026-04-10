@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PMT Masters</title>
+<title>(Shane Bacon's) PMT Masters</title>
 <style>
   /* ── Reset & base ── */
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -329,7 +329,7 @@
 <body>
 
 <header class="site-header">
-  <h1>PMT Masters</h1>
+  <h1>(Shane Bacon's) PMT Masters</h1>
   <div class="tagline">Holes 7 · 12 · 13 · 14 · 15 · 18 &nbsp;·&nbsp; Augusta National &nbsp;·&nbsp; 2026</div>
 </header>
 
@@ -374,7 +374,7 @@
 </div>
 
 <footer class="site-footer">
-  PMT Masters &nbsp;·&nbsp; Data sourced live from ESPN &nbsp;·&nbsp; 2026 Masters Tournament
+  (Shane Bacon's) PMT Masters &nbsp;·&nbsp; Data sourced live from ESPN &nbsp;·&nbsp; 2026 Masters Tournament
 </footer>
 
 <script>
@@ -423,8 +423,14 @@ function parsePlayers(data) {
   var events = data.events || [];
   if (!events.length) throw new Error("No event data returned.");
   var event = events[0];
-  if (event.name.indexOf("Masters") === -1)
-    throw new Error("ESPN returned '" + event.name + "' — Masters data not available yet.");
+  if (event.name.indexOf("Masters") === -1) {
+    var found = null;
+    for (var i = 0; i < events.length; i++) {
+      if (events[i].name.indexOf("Masters") !== -1) { found = events[i]; break; }
+    }
+    if (found) { event = found; }
+    else throw new Error("Masters data not found. ESPN returned: " + event.name);
+  }
   var competitors = ((event.competitions || [{}])[0].competitors) || [];
   var players = [];
   competitors.forEach(function(c) {
@@ -559,8 +565,16 @@ function loadData() {
   document.getElementById("hole-grid").innerHTML = loading;
   document.getElementById("lb-status").textContent = "Loading...";
   document.getElementById("hole-status").textContent = "Loading...";
-  fetch(API_URL)
-    .then(function(r) { if(!r.ok) throw new Error("ESPN API HTTP "+r.status); return r.json(); })
+
+  var controller = new AbortController();
+  var timer = setTimeout(function() { controller.abort(); }, 10000);
+
+  fetch(API_URL, {signal: controller.signal})
+    .then(function(r) {
+      clearTimeout(timer);
+      if (!r.ok) throw new Error("ESPN API returned HTTP " + r.status);
+      return r.json();
+    })
     .then(function(data) {
       var players = parsePlayers(data);
       var t = new Date().toLocaleTimeString();
@@ -568,12 +582,17 @@ function loadData() {
       renderHoles(players, t);
     })
     .catch(function(err) {
-      var msg = '<div class="error-msg">&#9888; ' + err.message
-        + '<br><br><button class="refresh-btn" onclick="loadData()" style="margin-top:8px">Try Again</button></div>';
-      document.getElementById("lb-wrap").innerHTML = msg;
-      document.getElementById("hole-grid").innerHTML = msg;
-      document.getElementById("lb-status").textContent = "Error";
-      document.getElementById("hole-status").textContent = "Error";
+      clearTimeout(timer);
+      var isTimeout = err.name === "AbortError";
+      var msg = isTimeout
+        ? "Request timed out. ESPN API may be slow — try again in a moment."
+        : err.message;
+      var html = '<div class="error-msg">&#9888; ' + msg
+        + '<br><br><button class="refresh-btn" onclick="loadData()" style="margin-top:8px">&#8635; Try Again</button></div>';
+      document.getElementById("lb-wrap").innerHTML = html;
+      document.getElementById("hole-grid").innerHTML = html;
+      document.getElementById("lb-status").textContent = "Failed to load — click Try Again";
+      document.getElementById("hole-status").textContent = "Failed to load — click Try Again";
     });
 }
 
