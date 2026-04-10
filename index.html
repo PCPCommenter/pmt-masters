@@ -330,7 +330,7 @@
 
 <header class="site-header">
   <h1>(Shane Bacon's) PMT Masters</h1>
-  <div class="tagline">Holes 7 · 12 · 13 · 14 · 15 · 18 &nbsp;·&nbsp; Augusta National &nbsp;·&nbsp; 2026</div>
+  <div class="tagline">Holes 7 · 12 · 13 · 14 · 15 · 18 &nbsp;·&nbsp; Augusta National &nbsp;·&nbsp; 2026 &nbsp;·&nbsp; Cumulative All Rounds</div>
 </header>
 
 <nav class="nav">
@@ -380,7 +380,7 @@
 <script>
 var EVENT_ID = "401811941";
 var ESPN_URL = "https://site.api.espn.com/apis/site/v2/sports/golf/pga/scoreboard?event=" + EVENT_ID + "&limit=200";
-var API_URL  = "https://api.allorigins.win/get?url=" + encodeURIComponent(ESPN_URL);
+var API_URL  = "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(ESPN_URL);
 var HOLE_PARS = {1:4,2:5,3:4,4:3,5:4,6:3,7:4,8:5,9:4,10:4,11:4,12:3,13:5,14:4,15:5,16:3,17:4,18:4};
 
 // Embedded personality images
@@ -420,6 +420,22 @@ function totalClass(v) {
   return "even";
 }
 
+function parseHoles(holeData) {
+  var holes = {};
+  (holeData || []).forEach(function(h) {
+    var n = h.period;
+    if (typeof n !== "number" || n < 1 || n > 18) return;
+    var rel = (h.scoreType || {}).displayValue || "";
+    if (rel === "E") holes[n] = 0;
+    else if (rel !== "" && !isNaN(parseInt(rel))) holes[n] = parseInt(rel);
+    else {
+      var raw = h.value, par = HOLE_PARS[n];
+      if (raw != null && par) holes[n] = Math.round(raw) - par;
+    }
+  });
+  return holes;
+}
+
 function parsePlayers(data) {
   var events = data.events || [];
   if (!events.length) throw new Error("No event data returned.");
@@ -434,33 +450,38 @@ function parsePlayers(data) {
   }
   var competitors = ((event.competitions || [{}])[0].competitors) || [];
   var players = [];
+
   competitors.forEach(function(c) {
     var athlete = c.athlete || {};
     var name    = athlete.displayName || athlete.fullName || "Unknown";
     var country = (athlete.flag || {}).alt || "";
     var rounds  = c.linescores || [];
     if (!rounds.length) return;
-    var r1 = rounds[0];
-    var holeData = r1.linescores || [];
-    if (!holeData.length) return;
-    var holes = {};
-    holeData.forEach(function(h) {
-      var n = h.period;
-      if (typeof n !== "number" || n < 1 || n > 18) return;
-      var rel = (h.scoreType || {}).displayValue || "";
-      if (rel === "E") holes[n] = 0;
-      else if (rel !== "" && !isNaN(parseInt(rel))) holes[n] = parseInt(rel);
-      else {
-        var raw = h.value, par = HOLE_PARS[n];
-        if (raw != null && par) holes[n] = Math.round(raw) - par;
-      }
+
+    // Accumulate PMT holes across ALL rounds with data
+    var cumPmt = {};
+    var roundsPlayed = 0;
+    var hasData = false;
+    PMT_HOLES.forEach(function(ph) { cumPmt[ph.key] = 0; });
+
+    rounds.forEach(function(rnd) {
+      var holeData = rnd.linescores || [];
+      if (!holeData.length) return;
+      var holes = parseHoles(holeData);
+      // Only count round if all 6 PMT holes are present
+      var hasPmt = PMT_HOLES.every(function(ph) { return ph.hole in holes; });
+      if (!hasPmt) return;
+      hasData = true;
+      roundsPlayed++;
+      PMT_HOLES.forEach(function(ph) { cumPmt[ph.key] += holes[ph.hole]; });
     });
-    var missing = PMT_HOLES.filter(function(ph) { return !(ph.hole in holes); });
-    if (missing.length) return;
-    var pmt = {}, pmtTotal = 0;
-    PMT_HOLES.forEach(function(ph) { pmt[ph.key] = holes[ph.hole]; pmtTotal += holes[ph.hole]; });
-    players.push({name:name, country:country, pmt:pmt, pmtTotal:pmtTotal});
+
+    if (!hasData) return;
+
+    var pmtTotal = PMT_HOLES.reduce(function(acc, ph) { return acc + cumPmt[ph.key]; }, 0);
+    players.push({ name:name, country:country, pmt:cumPmt, pmtTotal:pmtTotal, roundsPlayed:roundsPlayed });
   });
+
   return players;
 }
 
@@ -525,8 +546,12 @@ function renderLeaderboard(players, fetchTime) {
 
   html += '</tbody></table>';
   document.getElementById("lb-wrap").innerHTML = html;
+  // Detect how many rounds are in play from the data
+  var maxRounds = 0;
+  ranked.forEach(function(p) { if (p.roundsPlayed > maxRounds) maxRounds = p.roundsPlayed; });
+  var roundLabel = maxRounds <= 1 ? "Round 1" : "Rounds 1-" + maxRounds + " (cumulative)";
   document.getElementById("lb-status").textContent =
-    ranked.length + " players · Round 1 · Last updated " + fetchTime;
+    ranked.length + " players · " + roundLabel + " · Last updated " + fetchTime;
 }
 
 function renderHoles(players, fetchTime) {
@@ -556,8 +581,11 @@ function renderHoles(players, fetchTime) {
     html += '</tbody></table></div>';
   });
   document.getElementById("hole-grid").innerHTML = html;
+  var maxRoundsH = 0;
+  players.forEach(function(p) { if (p.roundsPlayed > maxRoundsH) maxRoundsH = p.roundsPlayed; });
+  var roundLabelH = maxRoundsH <= 1 ? "Round 1" : "Rounds 1-" + maxRoundsH + " (cumulative)";
   document.getElementById("hole-status").textContent =
-    players.length + " players · Round 1 · Last updated " + fetchTime;
+    players.length + " players · " + roundLabelH + " · Last updated " + fetchTime;
 }
 
 function loadData() {
@@ -576,9 +604,7 @@ function loadData() {
       if (!r.ok) throw new Error("ESPN API returned HTTP " + r.status);
       return r.json();
     })
-    .then(function(wrapper) {
-      // allorigins wraps response in {contents: "...json string..."}
-      var data = typeof wrapper.contents === "string" ? JSON.parse(wrapper.contents) : wrapper;
+    .then(function(data) {
       var players = parsePlayers(data);
       var t = new Date().toLocaleTimeString();
       renderLeaderboard(players, t);
