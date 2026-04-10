@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PMT Masters</title>
+<style>
+  /* ── Reset & base ── */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: Georgia, 'Times New Roman', serif;
+    background: #f5f0e8;
+    color: #1a1a1a;
+    min-height: 100vh;
+  }
+
+  /* ── Header ── */
+  .site-header {
+    background: #1B5E20;
+    border-bottom: 4px solid #CFB53B;
+    padding: 20px 24px 16px;
+    text-align: center;
+  }
+  .site-header h1 {
+    font-size: 32px;
+    font-weight: bold;
+    color: #CFB53B;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+  .site-header .tagline {
+    font-size: 13px;
+    color: #a5c8a5;
+    margin-top: 6px;
+    font-style: italic;
+    letter-spacing: 1px;
+  }
+
+  /* ── Nav ── */
+  .nav {
+    background: #145214;
+    display: flex;
+    justify-content: center;
+    gap: 0;
+    border-bottom: 2px solid #CFB53B;
+  }
+  .nav button {
+    background: none;
+    border: none;
+    color: #a5c8a5;
+    font-family: Georgia, serif;
+    font-size: 14px;
+    padding: 12px 28px;
+    cursor: pointer;
+    border-bottom: 3px solid transparent;
+    letter-spacing: 0.5px;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  .nav button:hover { color: #fff; }
+  .nav button.active {
+    color: #CFB53B;
+    border-bottom-color: #CFB53B;
+    font-weight: bold;
+  }
+
+  /* ── Container ── */
+  .container {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 24px 16px;
+  }
+
+  /* ── Section visibility ── */
+  .section { display: none; }
+  .section.active { display: block; }
+
+  /* ── Status bar ── */
+  .status-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .status-bar .info {
+    font-size: 12px;
+    color: #555;
+    font-style: italic;
+  }
+  .status-bar .refresh-btn {
+    background: #1B5E20;
+    color: #CFB53B;
+    border: none;
+    padding: 6px 16px;
+    font-family: Georgia, serif;
+    font-size: 12px;
+    cursor: pointer;
+    letter-spacing: 0.5px;
+  }
+  .status-bar .refresh-btn:hover { background: #145214; }
+
+  /* ── Loading / error ── */
+  .loading {
+    text-align: center;
+    padding: 60px 20px;
+    color: #555;
+    font-style: italic;
+    font-size: 15px;
+  }
+  .loading .spinner {
+    width: 32px; height: 32px;
+    border: 3px solid #ddd;
+    border-top-color: #1B5E20;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto 16px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .error-msg {
+    background: #fff3cd;
+    border: 1px solid #ffc107;
+    padding: 16px 20px;
+    font-size: 13px;
+    color: #555;
+    text-align: center;
+  }
+
+  /* ── Main leaderboard table ── */
+  .lb-wrap { overflow-x: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    background: #fff;
+    border: 1px solid #c9b97a;
+  }
+  thead th {
+    background: #1B5E20;
+    color: #CFB53B;
+    padding: 10px 8px;
+    text-align: center;
+    font-family: Georgia, serif;
+    font-size: 11px;
+    font-weight: bold;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+  thead th.left { text-align: left; }
+  thead th.total-header {
+    background: #145214;
+    color: #FFD700;
+    font-size: 12px;
+  }
+  tbody tr { border-bottom: 1px solid #e8e0cc; }
+  tbody tr:nth-child(even) { background: #faf7f0; }
+  tbody tr:nth-child(odd)  { background: #ffffff; }
+  tbody tr.rank-1 { background: #fffbe6 !important; }
+  tbody tr.rank-2 { background: #f9f9f9 !important; }
+  tbody tr.rank-3 { background: #fff8f0 !important; }
+  tbody tr:hover  { background: #f0f5f0 !important; }
+  td {
+    padding: 8px 8px;
+    text-align: center;
+    color: #222;
+    font-size: 13px;
+  }
+  td.left { text-align: left; }
+  td.rank  { color: #888; font-size: 12px; width: 44px; }
+  td.rank.top { color: #1B5E20; font-weight: bold; }
+  td.player { font-weight: 600; min-width: 150px; color: #111; }
+  td.country { color: #999; font-size: 11px; width: 44px; }
+  td.total {
+    font-weight: bold;
+    font-size: 14px;
+    border-left: 2px solid #c9b97a;
+  }
+
+  /* ── Score cell colors ── */
+  .eagle  { background: #1D9E75 !important; color: #fff !important; font-weight: bold; }
+  .birdie { background: #c8e6c9 !important; color: #1B5E20 !important; }
+  .par    { color: #888; }
+  .bogey  { background: #fac775 !important; color: #633806 !important; }
+  .double { background: #f0997b !important; color: #4a1b0c !important; }
+  .worse  { background: #d85a30 !important; color: #fff !important; font-weight: bold; }
+
+  /* ── Score total colors ── */
+  .under { color: #1B5E20; }
+  .over  { color: #c0392b; }
+  .even  { color: #555; }
+
+  /* ── Hole leaderboard grid ── */
+  .hole-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 20px;
+  }
+  .hole-card {
+    background: #fff;
+    border: 1px solid #c9b97a;
+    overflow: hidden;
+  }
+  .hole-card-header {
+    background: #1B5E20;
+    padding: 10px 14px;
+    border-bottom: 2px solid #CFB53B;
+  }
+  .hole-card-header .hole-name {
+    font-size: 16px;
+    font-weight: bold;
+    color: #CFB53B;
+    letter-spacing: 1px;
+  }
+  .hole-card-header .hole-sub {
+    font-size: 11px;
+    color: #a5c8a5;
+    margin-top: 2px;
+    font-style: italic;
+  }
+  .hole-card table { border: none; font-size: 12px; }
+  .hole-card thead th {
+    background: #145214;
+    font-size: 10px;
+    padding: 6px 8px;
+    position: static;
+  }
+  .hole-card tbody tr { border-bottom: 1px solid #f0e8d0; }
+  .hole-card tbody td { padding: 6px 8px; border: none; }
+
+  /* ── Legend ── */
+  .legend {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+    align-items: center;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: #555;
+    font-style: italic;
+  }
+  .legend-dot {
+    width: 13px; height: 13px;
+    flex-shrink: 0;
+  }
+
+  /* ── Footer ── */
+  .site-footer {
+    background: #1B5E20;
+    border-top: 3px solid #CFB53B;
+    text-align: center;
+    padding: 14px;
+    margin-top: 40px;
+    font-size: 11px;
+    color: #a5c8a5;
+    font-style: italic;
+  }
+
+  /* ── Mobile ── */
+  @media (max-width: 600px) {
+    .site-header h1 { font-size: 22px; }
+    .nav button { padding: 10px 14px; font-size: 13px; }
+    td, thead th { padding: 6px 5px; font-size: 11px; }
+    .hole-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <h1>PMT Masters</h1>
+  <div class="tagline">Holes 7 · 12 · 13 · 14 · 15 · 18 &nbsp;·&nbsp; Augusta National &nbsp;·&nbsp; 2026</div>
+</header>
+
+<nav class="nav">
+  <button class="active" onclick="showTab('leaderboard', this)">Leaderboard</button>
+  <button onclick="showTab('holes', this)">Hole Leaderboards</button>
+</nav>
+
+<div class="container">
+
+  <!-- LEADERBOARD -->
+  <div id="leaderboard" class="section active">
+    <div class="status-bar">
+      <div class="info" id="lb-status">Loading...</div>
+      <button class="refresh-btn" onclick="loadData()">↻ Refresh</button>
+    </div>
+    <div class="legend">
+      <span style="font-size:11px;color:#888;font-style:italic;">Score key:</span>
+      <div class="legend-item"><div class="legend-dot eagle"></div>Eagle</div>
+      <div class="legend-item"><div class="legend-dot birdie"></div>Birdie</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#eee;border:1px solid #ccc"></div>Par</div>
+      <div class="legend-item"><div class="legend-dot bogey"></div>Bogey</div>
+      <div class="legend-item"><div class="legend-dot double"></div>Double</div>
+      <div class="legend-item"><div class="legend-dot worse"></div>Triple+</div>
+    </div>
+    <div class="lb-wrap" id="lb-wrap">
+      <div class="loading"><div class="spinner"></div>Fetching live data from ESPN...</div>
+    </div>
+  </div>
+
+  <!-- HOLE LEADERBOARDS -->
+  <div id="holes" class="section">
+    <div class="status-bar">
+      <div class="info" id="hole-status">Loading...</div>
+      <button class="refresh-btn" onclick="loadData()">↻ Refresh</button>
+    </div>
+    <div class="hole-grid" id="hole-grid">
+      <div class="loading"><div class="spinner"></div>Fetching live data from ESPN...</div>
+    </div>
+  </div>
+
+</div>
+
+<footer class="site-footer">
+  PMT Masters &nbsp;·&nbsp; Data sourced live from ESPN &nbsp;·&nbsp; 2026 Masters Tournament
+</footer>
+
+<script>
+// ── Config ────────────────────────────────────────────────────────────────────
+var EVENT_ID = "401811941";
+var API_URL  = "https://site.api.espn.com/apis/site/v2/sports/golf/pga/scoreboard?event=" + EVENT_ID + "&limit=200";
+
+var HOLE_PARS = {1:4,2:5,3:4,4:3,5:4,6:3,7:4,8:5,9:4,10:4,11:4,12:3,13:5,14:4,15:5,16:3,17:4,18:4};
+
+var PMT_HOLES = [
+  {hole:7,  key:"zac",     label:"Zac",     full:"Zac (Hole 7)",     sub:"Hole 7 · Par 4"},
+  {hole:12, key:"max",     label:"Max",     full:"Max (Hole 12)",    sub:"Hole 12 · Par 3"},
+  {hole:13, key:"big_cat", label:"Big Cat", full:"Big Cat (Hole 13)",sub:"Hole 13 · Par 5"},
+  {hole:14, key:"hank",    label:"Hank",    full:"Hank (Hole 14)",   sub:"Hole 14 · Par 4"},
+  {hole:15, key:"pft",     label:"PFT",     full:"PFT (Hole 15)",    sub:"Hole 15 · Par 5"},
+  {hole:18, key:"memes",   label:"Memes",   full:"Memes (Hole 18)",  sub:"Hole 18 · Par 4"}
+];
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function fmt(v) {
+  if (v === 0) return "E";
+  return v < 0 ? String(v) : "+" + v;
+}
+
+function scoreClass(v) {
+  if (v <= -2) return "eagle";
+  if (v === -1) return "birdie";
+  if (v === 0)  return "par";
+  if (v === 1)  return "bogey";
+  if (v === 2)  return "double";
+  return "worse";
+}
+
+function totalClass(v) {
+  if (v < 0) return "under";
+  if (v > 0) return "over";
+  return "even";
+}
+
+// ── Parse ESPN response ───────────────────────────────────────────────────────
+function parsePlayers(data) {
+  var events = data.events || [];
+  if (!events.length) throw new Error("No event data returned.");
+
+  var event = events[0];
+  if (event.name.indexOf("Masters") === -1) {
+    throw new Error("ESPN returned '" + event.name + "' — Masters data not available yet. Try again when the tournament is underway.");
+  }
+
+  var competitors = ((event.competitions || [{}])[0].competitors) || [];
+  var players = [], skipped = 0;
+
+  competitors.forEach(function(c) {
+    var athlete = c.athlete || {};
+    var name    = athlete.displayName || athlete.fullName || "Unknown";
+    var country = (athlete.flag || {}).alt || "";
+    var rounds  = c.linescores || [];
+    if (!rounds.length) { skipped++; return; }
+
+    var r1       = rounds[0];
+    var holeData = r1.linescores || [];
+    if (!holeData.length) { skipped++; return; }
+
+    // Build hole map
+    var holes = {};
+    holeData.forEach(function(h) {
+      var n = h.period;
+      if (typeof n !== "number" || n < 1 || n > 18) return;
+      var rel = (h.scoreType || {}).displayValue || "";
+      if (rel === "E") { holes[n] = 0; }
+      else if (rel !== "" && !isNaN(parseInt(rel))) { holes[n] = parseInt(rel); }
+      else {
+        var raw = h.value, par = HOLE_PARS[n];
+        if (raw != null && par) holes[n] = Math.round(raw) - par;
+      }
+    });
+
+    // Need all 6 PMT holes
+    var missing = PMT_HOLES.filter(function(ph) { return !(ph.hole in holes); });
+    if (missing.length) { skipped++; return; }
+
+    var pmt = {}, pmtTotal = 0;
+    PMT_HOLES.forEach(function(ph) {
+      pmt[ph.key] = holes[ph.hole];
+      pmtTotal += holes[ph.hole];
+    });
+
+    players.push({ name:name, country:country, pmt:pmt, pmtTotal:pmtTotal });
+  });
+
+  return players;
+}
+
+// ── Rank players ──────────────────────────────────────────────────────────────
+function rank(players, keyFn) {
+  var sorted = players.slice().sort(function(a,b) {
+    var d = keyFn(a) - keyFn(b);
+    return d !== 0 ? d : a.name.localeCompare(b.name);
+  });
+  var prev = null, r = 0, cnt = 0, counts = {};
+  sorted.forEach(function(p) {
+    cnt++;
+    var s = keyFn(p);
+    if (s !== prev) { r = cnt; prev = s; }
+    p._rank = r;
+    counts[r] = (counts[r] || 0) + 1;
+  });
+  sorted.forEach(function(p) {
+    p._rankStr = counts[p._rank] > 1 ? "T" + p._rank : String(p._rank);
+  });
+  return sorted;
+}
+
+// ── Render leaderboard ────────────────────────────────────────────────────────
+function renderLeaderboard(players, fetchTime) {
+  var ranked = rank(players, function(p) { return p.pmtTotal; });
+
+  var html = '<table><thead><tr>'
+    + '<th>Pos</th>'
+    + '<th class="left">Player</th>'
+    + '<th>Ctry</th>';
+
+  PMT_HOLES.forEach(function(ph) {
+    html += '<th>' + ph.full + '</th>';
+  });
+
+  html += '<th class="total-header">PMT Total</th></tr></thead><tbody>';
+
+  ranked.forEach(function(p) {
+    var rowClass = p._rank <= 3 ? ' class="rank-' + p._rank + '"' : '';
+    html += '<tr' + rowClass + '>';
+    html += '<td class="rank' + (p._rank <= 3 ? ' top' : '') + '">' + p._rankStr + '</td>';
+    html += '<td class="left player">' + p.name + '</td>';
+    html += '<td class="country">' + (p.country.substring(0,3).toUpperCase()) + '</td>';
+
+    PMT_HOLES.forEach(function(ph) {
+      var v = p.pmt[ph.key];
+      html += '<td class="' + scoreClass(v) + '">' + fmt(v) + '</td>';
+    });
+
+    var tv = p.pmtTotal;
+    html += '<td class="total ' + totalClass(tv) + '">' + fmt(tv) + '</td>';
+    html += '</tr>';
+  });
+
+  html += '</tbody></table>';
+
+  document.getElementById("lb-wrap").innerHTML = html;
+  document.getElementById("lb-status").textContent =
+    ranked.length + " players · Round 1 · Last updated " + fetchTime;
+}
+
+// ── Render hole leaderboards ──────────────────────────────────────────────────
+function renderHoles(players, fetchTime) {
+  var html = "";
+
+  PMT_HOLES.forEach(function(ph) {
+    var sorted = rank(players.slice(), function(p) { return p.pmt[ph.key]; });
+
+    html += '<div class="hole-card">'
+      + '<div class="hole-card-header">'
+      + '<div class="hole-name">' + ph.label + '</div>'
+      + '<div class="hole-sub">' + ph.sub + '</div>'
+      + '</div>'
+      + '<table><thead><tr>'
+      + '<th style="width:40px">Pos</th>'
+      + '<th class="left">Player</th>'
+      + '<th style="width:60px">Score</th>'
+      + '</tr></thead><tbody>';
+
+    sorted.forEach(function(p) {
+      var v = p.pmt[ph.key];
+      html += '<tr>'
+        + '<td style="color:#888;font-size:11px;text-align:center">' + p._rankStr + '</td>'
+        + '<td class="left" style="font-size:12px">' + p.name + '</td>'
+        + '<td class="' + scoreClass(v) + '" style="text-align:center;font-weight:bold">' + fmt(v) + '</td>'
+        + '</tr>';
+    });
+
+    html += '</tbody></table></div>';
+  });
+
+  document.getElementById("hole-grid").innerHTML = html;
+  document.getElementById("hole-status").textContent =
+    players.length + " players · Round 1 · Last updated " + fetchTime;
+}
+
+// ── Fetch and render ──────────────────────────────────────────────────────────
+function loadData() {
+  document.getElementById("lb-wrap").innerHTML =
+    '<div class="loading"><div class="spinner"></div>Fetching live data from ESPN...</div>';
+  document.getElementById("hole-grid").innerHTML =
+    '<div class="loading"><div class="spinner"></div>Fetching live data from ESPN...</div>';
+  document.getElementById("lb-status").textContent = "Loading...";
+  document.getElementById("hole-status").textContent = "Loading...";
+
+  fetch(API_URL)
+    .then(function(r) {
+      if (!r.ok) throw new Error("ESPN API returned HTTP " + r.status);
+      return r.json();
+    })
+    .then(function(data) {
+      var players   = parsePlayers(data);
+      var fetchTime = new Date().toLocaleTimeString();
+      renderLeaderboard(players, fetchTime);
+      renderHoles(players, fetchTime);
+    })
+    .catch(function(err) {
+      var msg = '<div class="error-msg">⚠️ ' + err.message
+        + '<br><br>This usually means Round 1 hasn\'t started yet, or the ESPN API is temporarily unavailable.'
+        + '<br><br><button class="refresh-btn" onclick="loadData()" style="margin-top:8px">Try Again</button></div>';
+      document.getElementById("lb-wrap").innerHTML = msg;
+      document.getElementById("hole-grid").innerHTML = msg;
+      document.getElementById("lb-status").textContent = "Error loading data";
+      document.getElementById("hole-status").textContent = "Error loading data";
+    });
+}
+
+// ── Tab switching ─────────────────────────────────────────────────────────────
+function showTab(id, btn) {
+  document.querySelectorAll(".section").forEach(function(s) { s.classList.remove("active"); });
+  document.querySelectorAll(".nav button").forEach(function(b) { b.classList.remove("active"); });
+  document.getElementById(id).classList.add("active");
+  btn.classList.add("active");
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+loadData();
+</script>
+</body>
+</html>
